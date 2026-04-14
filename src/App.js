@@ -11,7 +11,6 @@ export default function VideoMeetingApp() {
 
   // Jitsi Meet load koro
   useEffect(() => {
-    // Jitsi script load
     const script = document.createElement("script");
     script.src = "https://meet.jit.si/external_api.js";
     script.async = true;
@@ -23,93 +22,73 @@ export default function VideoMeetingApp() {
         jitsiApiRef.current.dispose();
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const initJitsi = () => {
-    if (!window.JitsiMeetExternalAPI) return;
-
+    if (!jitsiContainerRef.current) return;
     jitsiApiRef.current = new window.JitsiMeetExternalAPI("meet.jit.si", {
       roomName: roomName,
       parentNode: jitsiContainerRef.current,
       width: "100%",
       height: "100%",
       configOverwrite: {
+        prejoinPageEnabled: false,
         startWithAudioMuted: false,
         startWithVideoMuted: false,
-        prejoinPageEnabled: false,
       },
       interfaceConfigOverwrite: {
-        TOOLBAR_BUTTONS: [
-          "microphone", "camera", "chat", "tileview", "fullscreen", "hangup"
-        ],
+        TOOLBAR_BUTTONS: [],
+        SHOW_JITSI_WATERMARK: false,
       },
     });
   };
 
-  // Video toggle
   const toggleVideo = () => {
-    if (jitsiApiRef.current) {
-      jitsiApiRef.current.executeCommand("toggleVideo");
-      setIsVideoOn(!isVideoOn);
-    }
+    jitsiApiRef.current?.executeCommand("toggleVideo");
+    setIsVideoOn(!isVideoOn);
   };
 
-  // Audio toggle
   const toggleAudio = () => {
-    if (jitsiApiRef.current) {
-      jitsiApiRef.current.executeCommand("toggleAudio");
-      setIsAudioOn(!isAudioOn);
-    }
+    jitsiApiRef.current?.executeCommand("toggleAudio");
+    setIsAudioOn(!isAudioOn);
   };
 
-  // Leave call
   const hangUp = () => {
-    if (jitsiApiRef.current) {
-      jitsiApiRef.current.executeCommand("hangup");
-    }
+    jitsiApiRef.current?.executeCommand("hangup");
   };
 
-  // Invite link copy
-  const copyInviteLink = () => {
+  const invitePeople = () => {
     const link = `https://meet.jit.si/${roomName}`;
     navigator.clipboard.writeText(link);
-    alert("Invite link copied: " + link);
+    alert("Meeting link copied: " + link);
   };
 
   return (
     <div className="app-container">
-      {/* Left Side: Jitsi Meet */}
-      <div className="left-panel">
+      <div className="meeting-section">
         <div ref={jitsiContainerRef} className="jitsi-container" />
-        
-        {/* Custom Control Bar */}
-        <div className="control-bar">
-          <button onClick={toggleAudio} className={`control-btn ${!isAudioOn ? 'off' : ''}`}>
-            {isAudioOn ? <Mic size={20} /> : <MicOff size={20} />}
+
+        <div className="controls">
+          <button onClick={toggleAudio} className="control-btn">
+            {isAudioOn? <Mic size={24} /> : <MicOff size={24} />}
           </button>
-          
-          <button onClick={toggleVideo} className={`control-btn ${!isVideoOn ? 'off' : ''}`}>
-            {isVideoOn ? <Video size={20} /> : <VideoOff size={20} />}
+          <button onClick={toggleVideo} className="control-btn">
+            {isVideoOn? <Video size={24} /> : <VideoOff size={24} />}
           </button>
-          
-          <button onClick={copyInviteLink} className="control-btn invite">
-            <UserPlus size={20} />
-            <span>Invite</span>
+          <button onClick={invitePeople} className="control-btn invite-btn">
+            <UserPlus size={24} /> Invite
           </button>
-          
-          <button onClick={hangUp} className="control-btn hangup">
-            <PhoneOff size={20} />
+          <button onClick={hangUp} className="control-btn hangup-btn">
+            <PhoneOff size={24} />
           </button>
         </div>
       </div>
 
-      {/* Right Side: YouTube Video */}
-      <div className="right-panel">
+      <div className="youtube-section">
         <iframe
           width="100%"
           height="100%"
-          src="https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1"
+          src="https://www.youtube.com/embed/RhQvlq-mZtA?autoplay=1&mute=1"
           title="YouTube video"
           frameBorder="0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
