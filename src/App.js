@@ -1,18 +1,14 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Video, VideoOff, Mic, MicOff, PhoneOff, UserPlus } from "lucide-react";
-import "./App.css";
+import React, { useEffect, useRef, useState } from 'react';
+import './App.css';
 
-export default function VideoMeetingApp() {
-  const [isVideoOn, setIsVideoOn] = useState(true);
-  const [isAudioOn, setIsAudioOn] = useState(true);
-  const [roomName] = useState("MyMeetingRoom123");
-  const jitsiContainerRef = useRef(null);
+function App() {
   const jitsiApiRef = useRef(null);
+  const [isMeetingStarted, setIsMeetingStarted] = useState(false);
+  const [activeSpeaker, setActiveSpeaker] = useState(null); // 👈 Notun state
 
-  // Jitsi Meet load koro
   useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://meet.jit.si/external_api.js";
+    const script = document.createElement('script');
+    script.src = 'https://jitsi.riot.im/external_api.js';
     script.async = true;
     script.onload = () => initJitsi();
     document.body.appendChild(script);
@@ -25,76 +21,119 @@ export default function VideoMeetingApp() {
   }, []);
 
   const initJitsi = () => {
-    if (!jitsiContainerRef.current) return;
-    jitsiApiRef.current = new window.JitsiMeetExternalAPI("meet.jit.si", {
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomName = urlParams.get('room') || 'MyMeetingRoom123';
+
+    const domain = 'jitsi.riot.im';
+    const options = {
       roomName: roomName,
-      parentNode: jitsiContainerRef.current,
-      width: "100%",
-      height: "100%",
+      width: '100%',
+      height: '100%',
+      parentNode: document.querySelector('#jitsi-container'),
+      userInfo: { displayName: 'Renu' },
       configOverwrite: {
         prejoinPageEnabled: false,
         startWithAudioMuted: false,
         startWithVideoMuted: false,
+        disableDeepLinking: true,
       },
       interfaceConfigOverwrite: {
         TOOLBAR_BUTTONS: [],
         SHOW_JITSI_WATERMARK: false,
-      },
+      }
+    };
+
+    const api = new window.JitsiMeetExternalAPI(domain, options);
+    jitsiApiRef.current = api;
+
+    api.addEventListener('videoConferenceJoined', () => {
+      setIsMeetingStarted(true);
+    });
+
+    api.addEventListener('videoConferenceLeft', () => {
+      setIsMeetingStarted(false);
+      setActiveSpeaker(null);
+    });
+
+    // 👇 Eta holo main jinis - Active Speaker Detect
+    api.addEventListener('dominantSpeakerChanged', (event) => {
+      console.log("Active speaker ID:", event.id);
+      if (event.id) {
+        const participants = api.getParticipantsInfo();
+        const speaker = participants.find(p => p.participantId === event.id);
+        setActiveSpeaker(speaker || null);
+      } else {
+        setActiveSpeaker(null); // Keu kotha bolche na
+      }
     });
   };
 
-  const toggleVideo = () => {
-    jitsiApiRef.current?.executeCommand("toggleVideo");
-    setIsVideoOn(!isVideoOn);
+  //... Tomar Mic, Cam, Chat, Invite, YT, End function same...
+
+  const toggleMic = () => jitsiApiRef.current?.executeCommand('toggleAudio');
+  const toggleCam = () => jitsiApiRef.current?.executeCommand('toggleVideo');
+  const toggleChat = () => jitsiApiRef.current?.executeCommand('toggleChat');
+  const hangup = () => {
+    jitsiApiRef.current?.executeCommand('hangup');
+    setIsMeetingStarted(false);
   };
 
-  const toggleAudio = () => {
-    jitsiApiRef.current?.executeCommand("toggleAudio");
-    setIsAudioOn(!isAudioOn);
+  const invite = () => {
+    const roomName = 'MyMeetingRoom123';
+    const meetingLink = `${window.location.origin}?room=${roomName}`;
+    navigator.clipboard.writeText(meetingLink);
+    alert(`Link copied ✅\n\n${meetingLink}`);
   };
 
-  const hangUp = () => {
-    jitsiApiRef.current?.executeCommand("hangup");
-  };
-
-  const invitePeople = () => {
-    const link = `https://meet.jit.si/${roomName}`;
-    navigator.clipboard.writeText(link);
-    alert("Meeting link copied: " + link);
+  const shareYouTube = () => {
+    const url = prompt("YouTube link dao:");
+    if (url && jitsiApiRef.current) {
+      let videoId = '';
+      if (url.includes("youtu.be/")) videoId = url.split("youtu.be/")[1].split("?")[0];
+      else if (url.includes("watch?v=")) videoId = url.split("watch?v=")[1].split("&")[0];
+      if (videoId) {
+        const finalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        jitsiApiRef.current.executeCommand('startShareVideo', finalUrl);
+      }
+    }
   };
 
   return (
-    <div className="app-container">
-      <div className="meeting-section">
-        <div ref={jitsiContainerRef} className="jitsi-container" />
+    <div className="App">
+      <div className="meeting-container">
+        <div id="jitsi-container" />
 
-        <div className="controls">
-          <button onClick={toggleAudio} className="control-btn">
-            {isAudioOn? <Mic size={24} /> : <MicOff size={24} />}
-          </button>
-          <button onClick={toggleVideo} className="control-btn">
-            {isVideoOn? <Video size={24} /> : <VideoOff size={24} />}
-          </button>
-          <button onClick={invitePeople} className="control-btn invite-btn">
-            <UserPlus size={24} /> Invite
-          </button>
-          <button onClick={hangUp} className="control-btn hangup-btn">
-            <PhoneOff size={24} />
-          </button>
-        </div>
-      </div>
+        {/* 👇 FLOATING WINDOW - Active Speaker er upor */}
+        {activeSpeaker && isMeetingStarted && (
+          <div className="speaker-overlay">
+            <div className="floating-video">
+              <p>🎤 {activeSpeaker.displayName} bolche</p>
+              {/* Ekhane tomar video bosbe. Ekhon test er jonno sample video */}
+              <video
+                src="https://www.w3schools.com/html/mov_bbb.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+              />
+            </div>
+          </div>
+        )}
 
-      <div className="youtube-section">
-        <iframe
-          width="100%"
-          height="100%"
-          src="https://www.youtube.com/embed/RhQvlq-mZtA?autoplay=1&mute=1"
-          title="YouTube video"
-          frameBorder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-        ></iframe>
+        {/* Tomar Custom Controls */}
+        {isMeetingStarted && (
+          <div className="controls">
+            <button onClick={toggleMic} className="control-btn">Mic</button>
+            <button onClick={toggleCam} className="control-btn">Cam</button>
+            <button onClick={toggleChat} className="control-btn">Chat</button>
+            <button onClick={invite} className="control-btn">Invite</button>
+            <button onClick={shareYouTube} className="control-btn">YT</button>
+            <button onClick={hangup} className="control-btn hangup">End</button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+export default App;
